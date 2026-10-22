@@ -6,4 +6,8 @@ resolve_s3 = true
 s3_prefix = "folha-serverless"
 region = "us-east-1"
 capabilities = "CAPABILITY_IAM"
-confirm_changeset = true
+confirm_changeset = false
+fail_on_empty_changeset = false
+# LlmApiKey fica no default (vazio) => agente em modo demonstração.
+# Para ativar o LLM: sam deploy --parameter-overrides LlmApiKey=sk-...
+parameter_overrides = "Stage=dev LlmBaseUrl=https://api.openai.com/v1 LlmModel=gpt-4o-mini"
