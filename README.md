@@ -96,6 +96,18 @@ npm run typecheck
 npm test
 ```
 
+### Rodando 100% local (sem conta AWS)
+
+O projeto roda com **LocalStack** — DynamoDB e SQS na sua máquina, sem cartão e sem custo.
+
+```bash
+docker compose up -d
+sam build
+sam local start-api --env-vars local/env.json --port 3000
+```
+
+O passo a passo completo (criar tabela, filas e exercícios) está em **[LEARNING.md](./LEARNING.md)**.
+
 ---
 
 ## Deploy
