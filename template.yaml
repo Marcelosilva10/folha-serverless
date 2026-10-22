@@ -1,0 +1,250 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  folha-serverless — mini sistema de folha de pagamento com processamento
+  assíncrono e agente de IA sobre AWS serverless.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  LlmApiKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Chave da API de LLM (opcional). Sem ela, o agente roda em modo demonstração.
+  LlmBaseUrl:
+    Type: String
+    Default: 'https://api.openai.com/v1'
+  LlmModel:
+    Type: String
+    Default: 'gpt-4o-mini'
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures: [x86_64]
+    Timeout: 15
+    MemorySize: 256
+    Tracing: Active
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+
+Resources:
+
+  # ---------- Dados ----------
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # ---------- Mensageria ----------
+  PayrollDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  PayrollQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt PayrollDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  # ---------- API ----------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: ['GET', 'POST', 'OPTIONS']
+        AllowHeaders: ['content-type']
+
+  # ---------- Funções ----------
+  CreateEmployeeFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/createEmployee.ts]
+    Properties:
+      Handler: src/handlers/createEmployee.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+      Events:
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /employees
+            Method: POST
+
+  ListEmployeesFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/listEmployees.ts]
+    Properties:
+      Handler: src/handlers/listEmployees.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+      Events:
+        List:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /employees
+            Method: GET
+
+  RunPayrollFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/runPayroll.ts]
+    Properties:
+      Handler: src/handlers/runPayroll.handler
+      Environment:
+        Variables:
+          PAYROLL_QUEUE_URL: !Ref PayrollQueue
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [sqs:SendMessage]
+              Resource: !GetAtt PayrollQueue.Arn
+      Events:
+        Run:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /payroll/run
+            Method: POST
+
+  PayrollWorkerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/payrollWorker.ts]
+    Properties:
+      Handler: src/handlers/payrollWorker.handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource: !GetAtt PayrollQueue.Arn
+      Events:
+        Consume:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt PayrollQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  GetPayrollFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/getPayroll.ts]
+    Properties:
+      Handler: src/handlers/getPayroll.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /payroll/{month}
+            Method: GET
+
+  AskAgentFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/handlers/askAgent.ts]
+    Properties:
+      Handler: src/handlers/askAgent.handler
+      Timeout: 30
+      MemorySize: 512
+      Environment:
+        Variables:
+          LLM_API_KEY: !Ref LlmApiKey
+          LLM_BASE_URL: !Ref LlmBaseUrl
+          LLM_MODEL: !Ref LlmModel
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+      Events:
+        Ask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /agent/ask
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: URL base da API
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  TableName:
+    Description: Nome da tabela DynamoDB
+    Value: !Ref Table
+  QueueUrl:
+    Description: URL da fila de fechamento
+    Value: !Ref PayrollQueue
