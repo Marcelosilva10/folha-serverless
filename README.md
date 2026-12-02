@@ -1,5 +1,11 @@
 # folha-serverless
 
+**Serverless payroll API on AWS, in TypeScript, with an LLM agent that queries real data through tool calling.**
+
+The agent does not calculate anything. It only selects which tool to call. The payroll math is deterministic code, tested separately: the model proposes, the code validates, a human approves. Built around the architecture behind internal AI tools — Lambda, SQS, DynamoDB, SAM for infrastructure as code, and LocalStack for local runs.
+
+---
+
 Mini sistema de folha de pagamento em **TypeScript sobre AWS serverless**, com processamento assíncrono e um agente de IA que responde perguntas de custo e headcount usando os dados reais.
 
 Projeto de portfólio construído para demonstrar, em código, os pilares de uma plataforma de people ops:
