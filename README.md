@@ -24,7 +24,7 @@ Projeto de portfólio construído para demonstrar, em código, os pilares de uma
 
 ```mermaid
 flowchart LR
-    subgraph Cliente
+    subgraph Client
         U["Front / curl"]
     end
 
@@ -53,9 +53,9 @@ flowchart LR
     U --> E1 & E2 & E3 & E4 & E5
     E1 --> L1 --> DB
     E2 --> L2 --> DB
-    E3 --> L3 -- enfileira --> Q
+    E3 --> L3 -- enqueues --> Q
     Q --> L4 --> DB
-    Q -. falhas .-> DLQ
+    Q -. failures .-> DLQ
     E4 --> L5 --> DB
     E5 --> L6 --> LLM
     L6 --> DB
