@@ -25,30 +25,30 @@ Projeto de portfólio construído para demonstrar, em código, os pilares de uma
 ```mermaid
 flowchart LR
     subgraph Cliente
-        U[Front / curl]
+        U["Front / curl"]
     end
 
     subgraph API["API Gateway (HTTP API)"]
-        E1[POST /employees]
-        E2[GET /employees]
-        E3[POST /payroll/run]
-        E4[GET /payroll/{month}]
-        E5[POST /agent/ask]
+        E1["POST /employees"]
+        E2["GET /employees"]
+        E3["POST /payroll/run"]
+        E4["GET /payroll/{month}"]
+        E5["POST /agent/ask"]
     end
 
     subgraph Lambda
-        L1[createEmployee]
-        L2[listEmployees]
-        L3[runPayroll]
-        L4[payrollWorker]
-        L5[getPayroll]
-        L6[askAgent]
+        L1["createEmployee"]
+        L2["listEmployees"]
+        L3["runPayroll"]
+        L4["payrollWorker"]
+        L5["getPayroll"]
+        L6["askAgent"]
     end
 
-    DB[(DynamoDB<br/>single table)]
-    Q[[SQS<br/>payroll queue]]
-    DLQ[[SQS DLQ]]
-    LLM{{LLM API<br/>function calling}}
+    DB[("DynamoDB<br/>single table")]
+    Q[["SQS<br/>payroll queue"]]
+    DLQ[["SQS DLQ"]]
+    LLM{{"LLM API<br/>function calling"}}
 
     U --> E1 & E2 & E3 & E4 & E5
     E1 --> L1 --> DB
