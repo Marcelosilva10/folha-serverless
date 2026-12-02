@@ -188,14 +188,15 @@ Exemplo de resposta do agente:
 
 ---
 
-## Próximos passos
+## What's next
 
-- [ ] Step Functions para orquestrar fechamento com etapas (validar → calcular → aprovar → publicar)
-- [ ] Autenticação (Cognito ou JWT authorizer) e multi-tenant por empresa
-- [ ] Versionamento de tabelas fiscais por competência
-- [ ] Eventos de eSocial (S-1200, S-2200, S-2299) em uma camada de integração
-- [ ] Observabilidade: métricas de negócio no CloudWatch + alarme na DLQ
-- [ ] Front-end mínimo em Next.js consumindo a API
+- **Agent evals** — a golden set of questions and regression tests on tool selection, so a prompt or model change does not silently break the agent
+- Step Functions to orchestrate payroll closing in stages (validate → calculate → approve → publish)
+- Authentication (Cognito or JWT authorizer) and multi-tenant isolation per company
+- Versioned tax tables per payroll period
+- eSocial events (S-1200, S-2200, S-2299) in an integration layer
+- Observability: business metrics in CloudWatch and an alarm on the DLQ
+- A minimal Next.js front end consuming the API
 
 ---
 
